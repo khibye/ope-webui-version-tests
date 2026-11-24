@@ -1,3 +1,5 @@
+# SUPERSEDED: split into `05a-issue-reconnect-storm.md` (issue A) and `05b-issue-401-loop.md` (issue B).
+
 # Issue text (final) - paste into https://github.com/open-webui/open-webui/issues/new (Bug Report)
 
 Fields:

@@ -11,6 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # dev is already running in run 52475448864 (the first matrix collapsed to one job)
+        tag: ["v0.13.4", "v0.14.3"]
         mode: ["db-stall"]
         include:
           # control: last release before the v0.14 session rewrite (known to loop)

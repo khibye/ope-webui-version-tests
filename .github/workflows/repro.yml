@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         tag: ["v0.13.4", "v0.14.3", "dev"]
-        mode: ["db-stall"]
+        mode: ["db-stall", "revoke"]
         include:
           # control: last release before the v0.14 session rewrite (known to loop)
           - tag: "v0.13.4"
@@ -34,6 +34,7 @@ jobs:
       - name: Run reproduction
         env:
           LOGIN: ${{ matrix.login }}
+          OPEN_CHAT: "1"   # every tab sits on an open chat (joins the chat room on each socket connect)
         run: |
           chmod +x run_check.sh
           ./run_check.sh "${{ matrix.tag }}" "${{ matrix.mode }}"
@@ -43,5 +44,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: results-${{ matrix.tag }}-${{ matrix.mode }}
+          name: results-${{ matrix.tag }}-${{ matrix.mode }}-openchat
           path: results/

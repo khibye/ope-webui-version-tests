@@ -5,13 +5,22 @@ on:
 
 jobs:
   repro:
+    name: "${{ matrix.tag }} / ${{ matrix.mode }} (login=${{ matrix.login }})"
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        tag: ["v0.13.3", "dev"]
-        mode: ["redis", "db-stall"]
+        mode: ["db-stall"]
+        include:
+          # control: last release before the v0.14 session rewrite (known to loop)
+          - tag: "v0.13.4"
+            login: "seed"
+          # latest release and dev: browser sessions live in HttpOnly cookies, so sign in through the form
+          - tag: "v0.14.3"
+            login: "ui"
+          - tag: "dev"
+            login: "ui"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,6 +31,8 @@ jobs:
           pip install playwright
           python3 -m playwright install --with-deps chromium
       - name: Run reproduction
+        env:
+          LOGIN: ${{ matrix.login }}
         run: |
           chmod +x run_check.sh
           ./run_check.sh "${{ matrix.tag }}" "${{ matrix.mode }}"

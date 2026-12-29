@@ -71,10 +71,13 @@ python3 setup_users.py --url "$URL" --users "$USERS" --out "$OUT/tokens.json" | 
 log "Opening $((USERS*TABS)) tabs ..."
 EXTRA_TAB_ARGS="--request-log $OUT/requests.csv --final-state $OUT/final_state.json"
 [ "${OPEN_CHAT:-0}" = "1" ] && EXTRA_TAB_ARGS="$EXTRA_TAB_ARGS --open-chat"
+EXTRA_TAB_ARGS="$EXTRA_TAB_ARGS --login ${LOGIN:-seed}"
 python3 open_tabs.py --url "$URL" --tokens "$OUT/tokens.json" --users "$USERS" --tabs-per-user "$TABS" $EXTRA_TAB_ARGS \
   --duration $((BASELINE_S + OBSERVE_S + 120)) --csv "$OUT/tabs_stats.csv" > "$OUT/tabs.log" 2>&1 &
 TABS_PID=$!
-sleep 35   # page loads + 20 s warm-up inside open_tabs.py
+# Wait for the tabs to open (form sign-in takes a while on v0.14+), then the 20 s warm-up inside open_tabs.py
+for _ in $(seq 1 120); do grep -q '^Opened ' "$OUT/tabs.log" 2>/dev/null && break; kill -0 "$TABS_PID" 2>/dev/null || break; sleep 2; done
+sleep 25
 kill -0 "$TABS_PID" 2>/dev/null || { log "open_tabs.py exited early:"; tail -20 "$OUT/tabs.log"; exit 1; }
 
 # ---------- 3. baseline ----------

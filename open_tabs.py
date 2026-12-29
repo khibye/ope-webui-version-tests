@@ -55,6 +55,10 @@ def main():
     ap.add_argument("--open-chat", action="store_true", help="create one chat per user and open the tabs on it")
     ap.add_argument("--request-log", default="", help="write every response (time, tab, user, method, path, status) here")
     ap.add_argument("--final-state", default="", help="write each tab's final state (JSON) here")
+    ap.add_argument("--login", choices=["seed", "ui"], default="seed",
+                    help="seed: put the token in localStorage/cookie (<= v0.13); ui: sign in through the login form "
+                         "(v0.14+, where the browser session lives in HttpOnly cookies)")
+    ap.add_argument("--password", default="Repro-Pass-1234!")
     args = ap.parse_args()
 
     with open(args.tokens) as f:
@@ -128,14 +132,27 @@ def main():
         tab_meta = []
         for ui, u in enumerate(tokens):
             ctx = browser.new_context(viewport={"width": 1200, "height": 800})
-            # Seed the token once per tab, as a sign-in would. sessionStorage survives a reload of the same tab,
-            # so a tab that later signs out or reloads is NOT given the token again (that would skew the test).
-            ctx.add_init_script(
-                "if (!sessionStorage.getItem('repro_seeded')) {"
-                f" localStorage.setItem('token', {json.dumps(u['token'])}); sessionStorage.setItem('repro_seeded', '1'); }}"
-            )
-            # A UI sign-in also sets the token cookie; the backend accepts it when no Authorization header is sent.
-            ctx.add_cookies([{"name": "token", "value": u["token"], "url": args.url}])
+            if args.login == "ui":
+                # Sign in once per user through the real form; the tabs of this context share its cookies.
+                lp = ctx.new_page()
+                lp.goto(args.url.rstrip("/") + "/auth", wait_until="domcontentloaded", timeout=60000)
+                lp.locator("input[type=email], input[name=email], input[autocomplete=email]").first.fill(u["email"], timeout=60000)
+                pw = lp.locator("input[type=password]").first
+                pw.fill(args.password)
+                pw.press("Enter")
+                lp.wait_for_url(lambda x: "/auth" not in x, timeout=60000)
+                lp.wait_for_timeout(1500)
+                lp.close()
+                print(f"signed in through the form: {u['email']}", flush=True)
+            else:
+                # Seed the token once per tab, as a sign-in would. sessionStorage survives a reload of the same tab,
+                # so a tab that later signs out or reloads is NOT given the token again (that would skew the test).
+                ctx.add_init_script(
+                    "if (!sessionStorage.getItem('repro_seeded')) {"
+                    f" localStorage.setItem('token', {json.dumps(u['token'])}); sessionStorage.setItem('repro_seeded', '1'); }}"
+                )
+                # A UI sign-in also sets the token cookie; the backend accepts it when no Authorization header is sent.
+                ctx.add_cookies([{"name": "token", "value": u["token"], "url": args.url}])
             target = args.url
             if args.open_chat:
                 target = args.url.rstrip("/") + "/c/" + create_chat(u["token"])

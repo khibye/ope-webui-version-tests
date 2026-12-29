@@ -28,3 +28,22 @@ completed on 2026-12-05.
 
 Not covered by these runs: tabs with an open chat. #36814 reports a reconnect storm on chat pages in 0.14.3 (closed
 as not planned) and #36823 a sidebar request loop in 0.14.2 and 0.14.3.
+
+## Second round: every tab on an open chat (2026-12-29, run 52520436897)
+
+Same harness with `OPEN_CHAT=1`: every tab sits on a chat page, so it joins the chat room on each socket connect
+(the path behind the 401 loop of issue B). Modes `db-stall` and `revoke`.
+
+| image | db-stall: pool timeouts / reconnects after trigger / late windows with timeouts | revoke: 401 total / 401 in last 2 min / reconnects after trigger | verdict |
+|---|---|---|---|
+| v0.13.4 (control) | 997 / 858 / 16 of 16 | 81,318 / 31,853 / 56,458 (4 of 16 revoked tabs on the login page) | both loops reproduce |
+| v0.14.3 | 40 / 20 / 0 of 17 | 108 / 0 / 43 | both recover |
+| dev (`e4a1d2b`) | 35 / 20 / 0 of 17 | 31 / 0 / 0 (16 of 16 revoked tabs on the login page) | both recover |
+
+Notes on the v0.14.3 revoke run: one of the four revoke calls got 503 (pool size 2 during the burst), so that user's
+4 tabs legitimately stayed signed in. Of the 12 revoked tabs, 11 ended on the login page and 1 on an error page, all
+quiet in the last 2 minutes. No reconnect activity on chat pages before the trigger on v0.14.3 (the storm reported in
+#36814 did not show up here).
+
+Not covered: a reverse proxy in front of Open WebUI (v0.14 authenticates the socket with a cookie; see #37093 about
+Chromium behind a proxy), and SSO.

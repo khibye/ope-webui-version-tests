@@ -47,3 +47,25 @@ quiet in the last 2 minutes. No reconnect activity on chat pages before the trig
 
 Not covered: a reverse proxy in front of Open WebUI (v0.14 authenticates the socket with a cookie; see #37093 about
 Chromium behind a proxy), and SSO.
+
+## Third round: which release fixed it (2026-12-30, run 52728186552)
+
+Same open-chat runs on the releases in between. All tabs sign in through the form.
+
+| release (tag commit, Israel time) | db-stall: pool timeouts / reconnects / late windows with timeouts | revoke: 401 total / 401 in last 2 min / reconnects | result |
+|---|---|---|---|
+| v0.13.4 (2026-11-17 16:40) | 997 / 858 / 16 of 16 | 81,318 / 31,853 / 56,458 | both loop |
+| v0.13.5 (2026-11-25 11:37) | 1,494 / 866 / 15 of 15 | 10,512 / 131 / 46,483 | both loop |
+| v0.14.0 (2026-12-08 01:23) | 408 / 171 / 16 of 16 | 964 / 243 / 1,445 | both loop |
+| v0.14.1 (2026-12-17 11:10) | 386 / 211 / 17 of 17 | 1,406 / 475 / 2,637 | both loop (no socket reconnects at the end of the revoke run, but the 401s go on) |
+| **v0.14.2 (2026-12-18 03:23)** | 48 / 20 / 0 of 17 | 177 / 0 / 56 | **both recover** |
+| v0.14.3 (2026-12-18 19:17) | 40 / 20 / 0 of 17 | 108 / 0 / 43 | both recover |
+
+So both loops stop in v0.14.2. Changes in v0.14.1..v0.14.2 (136 commits) that touch this path:
+- 76d955bb, 2026-12-17 22:54: reconnect after `io server disconnect` only if the tab still has an access token
+- acc071fa, 2026-12-17 23:04: the same condition as `hasSession()`
+- in this release the browser session also no longer lives in `localStorage` (the tabs on v0.14.1 keep a token there,
+  on v0.14.2 they do not)
+
+These runs do not show which single commit made the difference. Earlier, 39b147ef (2026-12-05 06:10, "signing out in
+one tab leaves the other tab looking signed in", fixes #35648) shipped in v0.14.0, which still loops in both tests.

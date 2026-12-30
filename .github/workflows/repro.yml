@@ -11,16 +11,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tag: ["v0.13.4", "v0.14.3", "dev"]
+        # bisect by release: where did both loops stop? (v0.13.4 loops, v0.14.3 recovers)
+        tag: ["v0.13.5", "v0.14.0", "v0.14.1", "v0.14.2"]
         mode: ["db-stall", "revoke"]
         include:
-          # control: last release before the v0.14 session rewrite (known to loop)
-          - tag: "v0.13.4"
-            login: "seed"
-          # latest release and dev: browser sessions live in HttpOnly cookies, so sign in through the form
-          - tag: "v0.14.3"
+          - tag: "v0.13.5"
             login: "ui"
-          - tag: "dev"
+          - tag: "v0.14.0"
+            login: "ui"
+          - tag: "v0.14.1"
+            login: "ui"
+          - tag: "v0.14.2"
             login: "ui"
     steps:
       - uses: actions/checkout@v4
